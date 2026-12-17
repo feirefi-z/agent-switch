@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Editors: `agent-switch setup` connects Zed's Claude Agent too (macOS and Linux). It sets `agent_servers."claude-acp".env.CLAUDE_CODE_EXECUTABLE` in Zed's settings to a script that starts your `claude` as the account you picked. Comments and layout are kept, the original is backed up, an executable you set yourself is never overwritten, and `setup --undo` restores the file exactly. Zed is skipped, with the reason, when Claude Agent isn't installed there or `claude` is older than 2.1.327.
+
 ## 0.5.0 (2026-11-06)
 
 - Editors: `agent-switch setup` connects VS Code, VS Code Insiders, Cursor, Windsurf and VSCodium (macOS and Linux). It sets the Claude Code extension's `claudeCode.claudeProcessWrapper` to a small script that starts the extension's own claude as the account you picked. `settings.json` comments and layout are kept, the original is backed up, and a wrapper you set yourself is never overwritten. `setup --undo` reverses it.

@@ -53,12 +53,13 @@ export function diagnose(provider: Provider, now = Date.now()): Finding[] {
   if (hooked.length) add("ok", `\`claude\` goes through agent-switch (set up in ${hooked.map((f) => f.replace(userHome(), "~")).join(", ")}).`);
   else add("warn", "Typing `claude` won't use agent-switch yet; only `agent-switch run` will.", "agent-switch setup");
 
-  // Editors (VS Code and its forks)
+  // Editors (VS Code and its forks, Zed)
   if (!editorsSupported()) {
     if (installedEditors().length) add("warn", "VS Code-family editors on Windows keep using your Main account: agent-switch can't hook into them here yet.");
   } else {
     for (const editor of editorStatus()) {
       if (editor.connected) add("ok", `${editor.name}: Claude conversations start as the account you picked.`);
+      else if (editor.blocked) add("warn", `${editor.name}: Claude there keeps using your Main account; ${editor.blocked}.`);
       else if (editor.otherWrapper) add("warn", `${editor.name} uses its own Claude wrapper (${editor.otherWrapper}), so it ignores your choice.`);
       else add("warn", `${editor.name}: Claude there keeps using your Main account.`, "agent-switch setup");
     }

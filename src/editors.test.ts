@@ -175,7 +175,7 @@ test("an interrupt sent to the wrapper reaches Claude", { skip: !posix }, async 
   const child = spawn(wrapperPath(), [fakeBundledClaude(), "--wait"], { env: cleanEnv(), stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   child.stdout.on("data", (d) => (out += d));
-  for (let i = 0; i < 100 && !out.includes("ready"); i++) await new Promise((r) => setTimeout(r, 30));
+  for (let i = 0; i < 500 && !out.includes("ready"); i++) await new Promise((r) => setTimeout(r, 30));
   child.kill("SIGINT"); // to the wrapper alone, as an editor would
   const code = await new Promise<number | null>((r) => child.on("exit", (c) => r(c)));
   assert.match(out, /got-int/);

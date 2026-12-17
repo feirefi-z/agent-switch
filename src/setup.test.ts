@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveBinary } from "./launch.js";
 import { hookBlock, isHooked, setup, undo } from "./setup.js";
 import { sandbox } from "./test-helpers.js";
 
@@ -44,6 +45,17 @@ test("setup adds a guarded hook to .zshrc once, and undo restores the file", { s
   assert.deepEqual(undo(), [rc]);
   assert.equal(fs.readFileSync(rc, "utf8").trim(), "export EDITOR=vim");
   assert.equal(isHooked(), false);
+});
+
+test("agent-switch finds its own link on PATH, not another copy after it", { skip: !posix }, () => {
+  const [ours, other] = ["ours", "other"].map((name) => path.join(home, name));
+  for (const dir of [ours!, other!]) fs.mkdirSync(dir);
+  fs.chmodSync(CLI, 0o755);
+  fs.symlinkSync(CLI, path.join(ours!, "agent-switch"));
+  fs.writeFileSync(path.join(other!, "agent-switch"), "#!/bin/sh\n", { mode: 0o755 });
+  assert.equal(resolveBinary("agent-switch", `${ours}:${other}`), path.join(ours!, "agent-switch"));
+  fs.symlinkSync(CLI, path.join(ours!, "claude"));
+  assert.equal(resolveBinary("claude", ours), undefined, "a claude that is us is still skipped");
 });
 
 test("a symlinked startup file stays a symlink", { skip: !posix }, () => {

@@ -1,3 +1,4 @@
+import { commandInstalled } from "./command.js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -52,6 +53,9 @@ export function diagnose(provider: Provider, now = Date.now()): Finding[] {
   const hooked = hookedFiles();
   if (hooked.length) add("ok", `\`claude\` goes through agent-switch (set up in ${hooked.map((f) => f.replace(userHome(), "~")).join(", ")}).`);
   else add("warn", "Typing `claude` won't use agent-switch yet; only `agent-switch run` will.", "agent-switch setup");
+
+  if (commandInstalled(provider)) add("ok", "/switch in Claude Code reopens a conversation as another account.");
+  else if (hooked.length) add("warn", "/switch isn't set up in Claude Code.", "agent-switch setup");
 
   // Editors (VS Code and its forks, Zed)
   if (!editorsSupported()) {

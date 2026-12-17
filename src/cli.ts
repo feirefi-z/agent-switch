@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createRequire } from "node:module";
 import { PROVIDERS, claude } from "./claude.js";
+import { installCommand, removeCommand, type CommandSetup } from "./command.js";
 import { diagnose } from "./doctor.js";
 import { age, duration, meter, style, table } from "./format.js";
 import { adopt, importOmarchy, remove, repairLinks } from "./homes.js";
@@ -10,6 +11,7 @@ import { accountEnv, resolveBinary, runAttached } from "./launch.js";
 import { addAccount, eventRunner, reauth } from "./login.js";
 import { connectEditors, disconnectEditors, editorStatus, editorsSupported, refreshWrapper, type EditorSetup } from "./editors.js";
 import { currentShell, hookedFiles, isHooked, reloadHint, setup, undo, type SetupResult, type Shell } from "./setup.js";
+import { hasConversation, isPrint, newRequestFile, REOPEN_VARIABLE, reopenArgs, requestFile, takeRequest, writeRequest } from "./reopen.js";
 import { startUi } from "./ui.js";
 import { isWindows } from "./platform.js";
 import { peak } from "./policy.js";
@@ -18,6 +20,8 @@ import { collectAll, type AccountUsage } from "./usage.js";
 import type { Provider } from "./provider.js";
 import {
   AccountError,
+  active,
+  after,
   clearOrder,
   find,
   load,
@@ -89,20 +93,24 @@ const commands: Record<string, Command> = {
       if (ctx.flags.has("undo")) {
         const cleaned = undo();
         const editors = disconnectEditors();
-        if (ctx.flags.has("json")) ctx.out(JSON.stringify({ removed: cleaned, editors }));
+        const command = removeCommand(ctx.provider);
+        if (ctx.flags.has("json")) ctx.out(JSON.stringify({ removed: cleaned, editors, command }));
         else {
           ctx.out(cleaned.length ? `Removed the hook from ${cleaned.map(tilde).join(", ")}. New terminals start claude directly.` : "There was no shell hook to remove.");
           if (editors.length) ctx.out(`Disconnected ${editors.join(", ")}.`);
+          if (command) ctx.out("Removed /switch from Claude Code.");
         }
         return 0;
       }
       const result = setup(shellFlag(ctx) ?? currentShell());
+      refreshWrapper();
       const editors = connectEditors();
+      const command = installCommand(ctx.provider);
       if (ctx.flags.has("json")) {
-        ctx.out(JSON.stringify({ ...result, editors }));
+        ctx.out(JSON.stringify({ ...result, editors, command }));
         return 0;
       }
-      printSetup(ctx, result, editors);
+      printSetup(ctx, result, editors, command);
       return 0;
     },
   },
@@ -191,6 +199,36 @@ const commands: Record<string, Command> = {
         ctx.err(style.errYellow(`${current.label} isn't signed in. Run: agent-switch login ${current.id}`));
       }
       await offerSetup(ctx);
+      return 0;
+    },
+  },
+
+  reopen: {
+    usage: "reopen [account|next] [--session=<id>]",
+    summary: "What /switch in Claude Code runs: use an account, and reopen this conversation as it",
+    hidden: true,
+    run(ctx) {
+      // The account's name comes on stdin, where no shell gets to read it.
+      const target = (ctx.args.join(" ") || (process.stdin.isTTY ? "" : fs.readFileSync(0, "utf8"))).trim() || "next";
+      const session = [...ctx.flags].find((f) => f.startsWith("session="))?.slice("session=".length) ?? "";
+      const registry = load(ctx.provider);
+      const here = process.env.AGENT_SWITCH_ACCOUNT ? find(registry, process.env.AGENT_SWITCH_ACCOUNT) : undefined;
+      const account = target === "next" ? after(registry, here ?? active(registry)) : mustFind(ctx.provider, registry, target);
+      if (!ctx.provider.signedIn(account.home || ctx.provider.primaryHome())) {
+        throw new AccountError(`${account.label} isn't signed in, so nothing changed. In a terminal, run: agent-switch login ${account.id}`);
+      }
+      use(ctx.provider, account.id);
+      const file = requestFile();
+      if (account.id === here?.id) {
+        if (file) takeRequest(file); // changed their mind
+        ctx.out(`This conversation is already on ${describe(account)}, and new sessions use it too.`);
+      } else if (file) {
+        writeRequest(file, { account: account.id, session });
+        ctx.out(`Switched to ${describe(account)}. Type /exit and this conversation reopens there. Claude then asks about the other account: choose "Copy to ${account.email || account.label} and continue".`);
+      } else {
+        ctx.out(`New ${ctx.provider.name} sessions now use ${describe(account)}. This one can't reopen by itself, because it wasn't started in a terminal through agent-switch.`);
+        ctx.out(`In a terminal: exit, then run claude --resume${session ? ` ${session}` : ""} and choose "Copy to ... and continue". In an editor: start a new conversation.`);
+      }
       return 0;
     },
   },
@@ -417,7 +455,7 @@ function shellFlag(ctx: Context): Shell | undefined {
   return undefined;
 }
 
-function printSetup(ctx: Context, result: SetupResult, editors?: EditorSetup): void {
+function printSetup(ctx: Context, result: SetupResult, editors: EditorSetup, command: CommandSetup): void {
   if (result.already.length) {
     ctx.out(`Terminal: \`claude\` already uses agent-switch (${result.already.map(tilde).join(", ")}).`);
   } else {
@@ -425,13 +463,15 @@ function printSetup(ctx: Context, result: SetupResult, editors?: EditorSetup): v
     ctx.out(`  Open a new terminal and \`claude\` will start as the account you picked.`);
     ctx.out(style.dim(`  In a terminal that's already open, run: ${reloadHint(result.shell, result.added[0]!)}`));
   }
-  if (!editors) return;
   if (editors.connected.length) {
     ctx.out(style.green(`Editors: connected ${editors.connected.join(", ")}.`));
     ctx.out("  New Claude conversations there start as the account you picked.");
   }
   if (editors.already.length) ctx.out(`Editors: ${editors.already.join(", ")} already connected.`);
   for (const { name, reason } of editors.skipped) ctx.out(style.yellow(`Editors: skipped ${name}: ${reason}.`));
+  if (command.state === "skipped") ctx.out(style.yellow(`Claude Code: didn't add /switch: ${command.reason}.`));
+  else if (command.state === "already") ctx.out("Claude Code: /switch is already there.");
+  else ctx.out(style.green("Claude Code: added /switch. In a new session, /switch <account> then /exit reopens the conversation as that account."));
 }
 
 /**
@@ -443,7 +483,7 @@ async function offerSetup(ctx: Context): Promise<void> {
   ctx.out("");
   ctx.out(style.yellow("`claude` in your terminal doesn't go through agent-switch yet, so it ignores this choice."));
   const answer = (await ask("Connect it now? It adds one line to your shell's startup file. [Y/n] ")).toLowerCase();
-  if (answer === "" || answer === "y" || answer === "yes") printSetup(ctx, setup(currentShell()), connectEditors());
+  if (answer === "" || answer === "y" || answer === "yes") printSetup(ctx, setup(currentShell()), connectEditors(), installCommand(ctx.provider));
   else ctx.out(style.dim("Skipped. Run agent-switch setup whenever you like."));
 }
 
@@ -549,7 +589,8 @@ export async function runClaude(provider: Provider, argv: string[]): Promise<num
     return 1;
   }
 
-  let env: NodeJS.ProcessEnv = process.env;
+  let env: NodeJS.ProcessEnv = { ...process.env };
+  let reopenable = false;
   try {
     let registry = load(provider);
     let target = launchTarget(provider, registry, explicit);
@@ -562,12 +603,43 @@ export async function runClaude(provider: Provider, argv: string[]): Promise<num
       registry = result.registry;
       target = launchTarget(provider, registry, explicit);
     }
-    if (target.kind === "account") env = accountEnv(provider, target.account);
+    if (target.kind === "account") {
+      env = accountEnv(provider, target.account);
+      reopenable = !isPrint(args);
+    }
   } catch (error) {
     process.stderr.write(style.errYellow(`agent-switch: ${(error as Error).message}. Starting ${provider.name} as usual.`) + "\n");
-    env = process.env;
+    env = { ...process.env };
   }
-  return runAttached(binary, args, env);
+  delete env[REOPEN_VARIABLE]; // a parent session's, not ours
+  if (!reopenable) return runAttached(binary, args, env);
+  return runReopenable(provider, binary, args, env);
+}
+
+/** Run Claude, and again each time it exits after a `/switch`. */
+async function runReopenable(provider: Provider, binary: string, args: string[], env: NodeJS.ProcessEnv): Promise<number> {
+  const file = newRequestFile();
+  let next = args;
+  for (;;) {
+    const code = await runAttached(binary, next, { ...env, [REOPEN_VARIABLE]: file });
+    let request: ReturnType<typeof takeRequest>;
+    try {
+      request = takeRequest(file);
+    } catch {
+      return code;
+    }
+    // Killed or crashed isn't /exit: the terminal may be going away.
+    if (!request || code !== 0) return code;
+    const account = find(load(provider), request.account);
+    if (!account) {
+      process.stderr.write(style.errYellow(`agent-switch: ${request.account} is gone, so the conversation wasn't reopened.`) + "\n");
+      return code;
+    }
+    const saved = hasConversation(provider, request.session);
+    process.stderr.write(style.dim(`agent-switch: ${saved ? "reopening the conversation" : "starting"} as ${describe(account)}`) + "\n");
+    env = accountEnv(provider, account, env);
+    next = reopenArgs(args, saved ? request.session : undefined);
+  }
 }
 
 /**
@@ -592,6 +664,10 @@ export async function wrapClaude(provider: Provider, argv: string[]): Promise<nu
     if (target.kind === "account") env = accountEnv(provider, target.account);
   } catch {
     env = process.env; // never stand between the editor and Claude
+  }
+  if (env[REOPEN_VARIABLE]) {
+    env = { ...env };
+    delete env[REOPEN_VARIABLE]; // nothing reopens an editor's session
   }
   return runAttached(binary, args, env, { fromTerminal: false });
 }

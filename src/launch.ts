@@ -36,7 +36,8 @@ function extensions(name: string): string[] {
 
 /**
  * The first `name` on PATH that isn't agent-switch itself, so a `claude`
- * shim pointing back at us can never recurse.
+ * shim pointing back at us can never recurse. Looking for `agent-switch`
+ * finds our own link, not another copy further down PATH.
  */
 export function resolveBinary(name: string, envPath = process.env.PATH ?? process.env.Path ?? ""): string | undefined {
   if (process.env.AGENT_SWITCH_CLAUDE_BIN && name === "claude") return process.env.AGENT_SWITCH_CLAUDE_BIN;
@@ -45,7 +46,7 @@ export function resolveBinary(name: string, envPath = process.env.PATH ?? proces
     if (!dir) continue;
     for (const ext of extensions(name)) {
       const candidate = path.join(dir, name + ext);
-      if (isExecutable(candidate) && realpath(candidate) !== SELF) return candidate;
+      if (isExecutable(candidate) && (name === "agent-switch" || realpath(candidate) !== SELF)) return candidate;
     }
   }
   return undefined;

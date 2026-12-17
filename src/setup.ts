@@ -98,7 +98,7 @@ export function isHooked(): boolean {
 }
 
 /** How the hook calls agent-switch: by name when it's on PATH, else by full path. */
-function selfCommand(shell: Shell): string {
+export function selfCommand(shell: Shell): string {
   if (resolveBinary("agent-switch")) return "agent-switch";
   const script = fs.realpathSync(fileURLToPath(new URL("./cli.js", import.meta.url)));
   return shell === "powershell" ? `& '${process.execPath}' '${script}'` : `'${process.execPath}' '${script}'`;

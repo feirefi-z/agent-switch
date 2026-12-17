@@ -141,6 +141,12 @@ export function active(registry: Registry): Account {
   return registry.accounts.find((a) => a.id === registry.active) ?? primary(registry.accounts);
 }
 
+/** The account `next` means: the one listed after this one. */
+export function after(registry: Registry, account: Account): Account {
+  const index = registry.accounts.findIndex((a) => a.id === account.id);
+  return registry.accounts[(index + 1) % registry.accounts.length]!;
+}
+
 export function mustFind(provider: Provider, registry: Registry, target: string): Account {
   const account = find(registry, target);
   if (!account) {
@@ -175,8 +181,7 @@ export function use(provider: Provider, target: string): { previous: Account; cu
     const previous = active(registry);
     let account: Account;
     if (target === "next") {
-      const index = registry.accounts.findIndex((a) => a.id === previous.id);
-      account = registry.accounts[(index + 1) % registry.accounts.length]!;
+      account = after(registry, previous);
     } else {
       account = mustFind(provider, registry, target);
     }

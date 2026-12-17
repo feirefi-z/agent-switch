@@ -45,6 +45,11 @@ export function accountHome(provider: Provider, account: Account): string {
   return account.home || provider.primaryHome();
 }
 
+/** The CLI's own login, wherever the user's order puts it: what to fall back to. */
+export function primary(accounts: Account[]): Account {
+  return accounts.find((a) => a.primary) ?? accounts[0]!;
+}
+
 function primaryEntry(provider: Provider): Account {
   return { id: "main", label: "Main", home: "", primary: true, ...provider.identity(provider.primaryHome()) };
 }
@@ -90,7 +95,7 @@ export function normalize(provider: Provider, data: unknown): Registry {
   else if (raw.ordered !== true) accounts.sort((a, b) => Number(b.primary) - Number(a.primary));
 
   const mode = SWITCH_MODES.includes(raw.switch as SwitchMode) ? (raw.switch as SwitchMode) : "manual";
-  const active = accounts.some((a) => a.id === raw.active) ? str(raw.active) : accounts[0]!.id;
+  const active = accounts.some((a) => a.id === raw.active) ? str(raw.active) : primary(accounts).id;
   return {
     version: 1,
     active,
@@ -133,7 +138,7 @@ export function find(registry: Registry, target: string): Account | undefined {
 }
 
 export function active(registry: Registry): Account {
-  return registry.accounts.find((a) => a.id === registry.active) ?? registry.accounts[0]!;
+  return registry.accounts.find((a) => a.id === registry.active) ?? primary(registry.accounts);
 }
 
 export function mustFind(provider: Provider, registry: Registry, target: string): Account {

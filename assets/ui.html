@@ -246,13 +246,24 @@
         </div>
       </article>`;
     });
+    // Redrawing drops the keyboard focus: put it back on the arrow in use.
+    const focused = document.activeElement?.closest?.("[data-move]");
+    const focusedId = focused?.closest(".card").dataset.id;
     $("accounts").innerHTML = cards.join("") +
       (state.accounts.length < 2 ? `<div class="empty">Add another subscription to switch between them.</div>` : "");
+    if (focused) {
+      const card = [...document.querySelectorAll("#accounts .card")].find((c) => c.dataset.id === focusedId);
+      const arrow = card?.querySelector(`[data-move="${focused.dataset.move}"]`);
+      (arrow?.disabled ? card.querySelector("[data-move]:not(:disabled)") : arrow)?.focus();
+    }
   }
 
   async function load(refresh) {
     try {
-      state = await api("/api/state" + (refresh ? "?refresh=1" : ""));
+      const edits = orderEdits;
+      const fresh = await api("/api/state" + (refresh ? "?refresh=1" : ""));
+      if (orderSaving || edits !== orderEdits) return; // saveOrder loads again when it's done
+      state = fresh;
       render();
     } catch (e) {
       toast(e.message, true);
@@ -273,15 +284,38 @@
     }
   }
 
-  async function move(id, by) {
-    const ids = state.accounts.map((a) => a.id);
-    const from = ids.indexOf(id), to = from + by;
-    if (to < 0 || to >= ids.length) return;
-    [ids[from], ids[to]] = [ids[to], ids[from]];
-    await act(() => api("/api/order", { ids }));
-    // The cards were redrawn: keep the keyboard on the one that moved.
-    const buttons = [...document.querySelectorAll("#accounts .card")].find((c) => c.dataset.id === id)?.querySelectorAll("[data-move]");
-    if (buttons) [...buttons].sort((a, b) => Number(b.dataset.move == by) - Number(a.dataset.move == by)).find((b) => !b.disabled)?.focus();
+  // Order changes show at once and are saved behind the scenes, one at a
+  // time; only the latest waiting one is sent. Until they're saved, state
+  // read from the server is old, so load() drops it.
+  let orderEdits = 0, orderNext = null, orderSaving = false;
+
+  async function saveOrder(body, success) {
+    orderEdits++;
+    orderNext = { body, success };
+    if (orderSaving) return;
+    orderSaving = true;
+    while (orderNext) {
+      const { body, success } = orderNext;
+      orderNext = null;
+      try {
+        await api("/api/order", body);
+        if (success) toast(success);
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+    orderSaving = false;
+    await load();
+  }
+
+  function move(id, by) {
+    const accounts = state.accounts;
+    const from = accounts.findIndex((a) => a.id === id), to = from + by;
+    if (from < 0 || to < 0 || to >= accounts.length) return;
+    [accounts[from], accounts[to]] = [accounts[to], accounts[from]];
+    state.ordered = true;
+    render();
+    saveOrder({ ids: accounts.map((a) => a.id) });
   }
 
   $("accounts").addEventListener("click", (e) => {
@@ -330,7 +364,7 @@
   }
   $("threshold").addEventListener("input", () => ($("threshold-value").textContent = $("threshold").value + "%"));
   $("threshold").addEventListener("change", () => act(() => api("/api/mode", { mode: state.switch, threshold: $("threshold").value })));
-  $("order-reset").addEventListener("click", () => act(() => api("/api/order", { reset: true }), "Near a limit, the account with the most room is next."));
+  $("order-reset").addEventListener("click", () => saveOrder({ reset: true }, "Near a limit, the account with the most room is next."));
   $("setup").addEventListener("click", async () => {
     $("setup").disabled = true;
     try {

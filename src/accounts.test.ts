@@ -158,6 +158,16 @@ test("order puts the named accounts first, survives reloads, and drives next", (
   assert.equal(load(claude).ordered, false);
 });
 
+test("whatever the order, losing the active account falls back to Main", () => {
+  addAccount("Personal", "uuid-personal", "me@home.com");
+  addAccount("Side", "uuid-side", "me@side.com");
+  setOrder(claude, ["side", "personal", "main"]);
+  use(claude, "personal");
+  remove(claude, "personal");
+  assert.equal(load(claude).active, "main");
+  assert.equal(normalize(claude, { ...load(claude), active: "gone" }).active, "main");
+});
+
 test("order refuses unknown and repeated accounts and changes nothing", () => {
   addAccount("Personal", "uuid-personal", "me@home.com");
   assert.throws(() => setOrder(claude, ["personal", "nobody"]), AccountError);

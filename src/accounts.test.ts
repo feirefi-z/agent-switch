@@ -6,7 +6,7 @@ import { claude, planLabel } from "./claude.js";
 import { adopt, beginLogin, importOmarchy, linkShared, recover, registerLogin, remove, RECEIPT } from "./homes.js";
 import { accountEnv } from "./launch.js";
 import { homesRoot, registryPath } from "./paths.js";
-import { AccountError, find, load, normalize, rename, save, setMode, use } from "./registry.js";
+import { AccountError, clearOrder, find, load, normalize, rename, save, setMode, setOrder, use } from "./registry.js";
 import { fakeLogin, sandbox } from "./test-helpers.js";
 
 let home: string;
@@ -140,6 +140,40 @@ test("remove deletes our home without following its links, and never the primary
   assert.equal(fs.existsSync(path.join(home, ".claude", "projects", "keep.txt")), true);
   assert.equal(load(claude).active, "main");
   assert.throws(() => remove(claude, "main"), /can't be removed/);
+});
+
+test("order puts the named accounts first, survives reloads, and drives next", () => {
+  addAccount("Personal", "uuid-personal", "me@home.com");
+  addAccount("Side", "uuid-side", "me@side.com");
+  const ids = () => load(claude).accounts.map((a) => a.id);
+  assert.deepEqual(ids(), ["main", "personal", "side"]);
+  setOrder(claude, ["side", "me@home.com"]);
+  assert.deepEqual(ids(), ["side", "personal", "main"], "the rest follow, even Main");
+  assert.equal(load(claude).active, "main", "ordering doesn't switch");
+  assert.equal(use(claude, "next").current.id, "side");
+  addAccount("Late", "uuid-late", "me@late.com");
+  assert.deepEqual(ids(), ["side", "personal", "main", "late"], "new accounts go last");
+  clearOrder(claude);
+  assert.deepEqual(ids(), ["main", "side", "personal", "late"]);
+  assert.equal(load(claude).ordered, false);
+});
+
+test("whatever the order, losing the active account falls back to Main", () => {
+  addAccount("Personal", "uuid-personal", "me@home.com");
+  addAccount("Side", "uuid-side", "me@side.com");
+  setOrder(claude, ["side", "personal", "main"]);
+  use(claude, "personal");
+  remove(claude, "personal");
+  assert.equal(load(claude).active, "main");
+  assert.equal(normalize(claude, { ...load(claude), active: "gone" }).active, "main");
+});
+
+test("order refuses unknown and repeated accounts and changes nothing", () => {
+  addAccount("Personal", "uuid-personal", "me@home.com");
+  assert.throws(() => setOrder(claude, ["personal", "nobody"]), AccountError);
+  assert.throws(() => setOrder(claude, ["personal", "Personal"]), /twice/);
+  assert.deepEqual(load(claude).accounts.map((a) => a.id), ["main", "personal"]);
+  assert.equal(load(claude).ordered, false);
 });
 
 test("mode validates and stores the threshold", () => {

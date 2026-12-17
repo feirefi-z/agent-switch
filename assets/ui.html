@@ -37,6 +37,8 @@
 
   .mode { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; box-shadow: var(--shadow); }
   .mode label { color: var(--muted); font-size: 14px; }
+  .order-note { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+  .order-note button { font-size: 13px; text-decoration: underline; }
   .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .segmented button { border: 0; border-radius: 0; padding: 6px 12px; }
   .segmented button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
@@ -106,9 +108,10 @@
     <label>Near a limit</label>
     <span class="segmented" role="group">
       <button data-mode="manual" aria-pressed="false" title="Warn when you start Claude, and name the account with room">Warn me</button>
-      <button data-mode="auto" aria-pressed="false" title="Start new sessions on the account with the most room">Switch for me</button>
+      <button data-mode="auto" aria-pressed="false" title="Move new sessions to another account with room">Switch for me</button>
     </span>
     <span class="threshold"><label for="threshold">at</label><input id="threshold" type="range" min="50" max="100" step="5"><span id="threshold-value">95%</span></span>
+    <span class="order-note" id="order-note" hidden>Goes down your list: the first account with room is next. <button class="ghost" id="order-reset" title="Forget this order">Prefer the most room instead</button></span>
   </section>
 
   <section id="accounts" aria-live="polite"><div class="empty"><span class="spinner"></span></div></section>
@@ -215,7 +218,10 @@
     $("threshold").value = state.threshold;
     $("threshold-value").textContent = state.threshold + "%";
 
-    const cards = state.accounts.map((a) => {
+    $("order-note").hidden = !state.ordered || state.accounts.length < 2;
+
+    const last = state.accounts.length - 1;
+    const cards = state.accounts.map((a, i) => {
       const u = (state.usage || {})[a.id] || {};
       const active = a.id === state.active;
       const signedOut = u.status === "signed-out" || u.status === "refused";
@@ -233,18 +239,31 @@
         ${u.limits && u.limits.length ? `<div class="limits">${limitRows(u.limits, state.threshold)}</div>` : signedOut ? "" : `<div class="note">No limits known yet</div>`}
         ${note ? `<div class="note${signedOut ? " bad" : ""}">${esc(note)}${u.limits && u.limits.length ? esc(age) : ""}${signedOut ? ` <button data-login>Sign in again</button>` : ""}</div>` : ""}
         <div class="actions">
+          ${last > 0 ? `<button class="ghost" data-move="-1" title="Prefer this account more" aria-label="Move ${esc(a.label)} up" ${i === 0 ? "disabled" : ""}>↑</button>
+          <button class="ghost" data-move="1" title="Prefer this account less" aria-label="Move ${esc(a.label)} down" ${i === last ? "disabled" : ""}>↓</button>` : ""}
           <button class="ghost" data-rename>Rename</button>
           ${a.primary ? "" : `<button class="ghost danger" data-remove>Remove</button>`}
         </div>
       </article>`;
     });
+    // Redrawing drops the keyboard focus: put it back on the arrow in use.
+    const focused = document.activeElement?.closest?.("[data-move]");
+    const focusedId = focused?.closest(".card").dataset.id;
     $("accounts").innerHTML = cards.join("") +
       (state.accounts.length < 2 ? `<div class="empty">Add another subscription to switch between them.</div>` : "");
+    if (focused) {
+      const card = [...document.querySelectorAll("#accounts .card")].find((c) => c.dataset.id === focusedId);
+      const arrow = card?.querySelector(`[data-move="${focused.dataset.move}"]`);
+      (arrow?.disabled ? card.querySelector("[data-move]:not(:disabled)") : arrow)?.focus();
+    }
   }
 
   async function load(refresh) {
     try {
-      state = await api("/api/state" + (refresh ? "?refresh=1" : ""));
+      const edits = orderEdits;
+      const fresh = await api("/api/state" + (refresh ? "?refresh=1" : ""));
+      if (orderSaving || edits !== orderEdits) return; // saveOrder loads again when it's done
+      state = fresh;
       render();
     } catch (e) {
       toast(e.message, true);
@@ -265,6 +284,40 @@
     }
   }
 
+  // Order changes show at once and are saved behind the scenes, one at a
+  // time; only the latest waiting one is sent. Until they're saved, state
+  // read from the server is old, so load() drops it.
+  let orderEdits = 0, orderNext = null, orderSaving = false;
+
+  async function saveOrder(body, success) {
+    orderEdits++;
+    orderNext = { body, success };
+    if (orderSaving) return;
+    orderSaving = true;
+    while (orderNext) {
+      const { body, success } = orderNext;
+      orderNext = null;
+      try {
+        await api("/api/order", body);
+        if (success) toast(success);
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+    orderSaving = false;
+    await load();
+  }
+
+  function move(id, by) {
+    const accounts = state.accounts;
+    const from = accounts.findIndex((a) => a.id === id), to = from + by;
+    if (from < 0 || to < 0 || to >= accounts.length) return;
+    [accounts[from], accounts[to]] = [accounts[to], accounts[from]];
+    state.ordered = true;
+    render();
+    saveOrder({ ids: accounts.map((a) => a.id) });
+  }
+
   $("accounts").addEventListener("click", (e) => {
     const card = e.target.closest(".card");
     if (!card) return;
@@ -275,6 +328,8 @@
       act(() => api("/api/use", { id }), hooked
         ? `New claude sessions now start as ${account.label}. Running ones stay put.`
         : `Switched to ${account.label}, but connect claude (above) for your terminal to follow.`);
+    } else if (e.target.closest("[data-move]")) {
+      move(id, Number(e.target.closest("[data-move]").dataset.move));
     } else if (e.target.closest("[data-remove]")) {
       if (confirm(`Remove ${account.label}? Its sign-in on this machine is deleted.`)) act(() => api("/api/remove", { id }), `Removed ${account.label}.`);
     } else if (e.target.closest("[data-login]")) {
@@ -309,6 +364,7 @@
   }
   $("threshold").addEventListener("input", () => ($("threshold-value").textContent = $("threshold").value + "%"));
   $("threshold").addEventListener("change", () => act(() => api("/api/mode", { mode: state.switch, threshold: $("threshold").value })));
+  $("order-reset").addEventListener("click", () => saveOrder({ reset: true }, "Near a limit, the account with the most room is next."));
   $("setup").addEventListener("click", async () => {
     $("setup").disabled = true;
     try {

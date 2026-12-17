@@ -13,6 +13,7 @@ import {
   load,
   mustFind,
   mutate,
+  primary,
   refreshIdentities,
   save,
   uniqueId,
@@ -326,7 +327,7 @@ export function remove(provider: Provider, target: string): { account: Account; 
     const deletedHome = isInside(home, homesRoot(provider.id));
     if (deletedHome) removeHome(provider, home);
     registry.accounts = registry.accounts.filter((a) => a.id !== account.id);
-    if (registry.active === account.id) registry.active = registry.accounts[0]!.id;
+    if (registry.active === account.id) registry.active = primary(registry.accounts).id;
     registry.alert = "";
     return { account, deletedHome };
   });

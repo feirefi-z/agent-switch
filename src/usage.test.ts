@@ -104,6 +104,31 @@ test("auto mode switches, and an account near its own limit comes last", () => {
   assert.equal(d && "to" in d ? d.to.id : "", "c");
 });
 
+test("with an order, the first account with room wins over a roomier or fresher one", () => {
+  const r = registryWith(["main", "b", "c"], { ordered: true });
+  const u = new Map([
+    ["main", usage([lim("s", 96, 2)])],
+    ["b", usage([lim("s", 60, 2)], { stale: true })],
+    ["c", usage([lim("s", 10, 2)])],
+  ]);
+  const d = decide(r, u, NOW);
+  assert.equal(d && "to" in d ? d.to.id : "", "b");
+});
+
+test("with an order, accounts near their limit still come last, the roomiest of them first", () => {
+  const r = registryWith(["main", "b", "c"], { ordered: true });
+  const u = new Map([
+    ["main", usage([lim("s", 96, 2)])],
+    ["b", usage([lim("s", 90, 2)])],
+    ["c", usage([lim("s", 10, 2)])],
+  ]);
+  const roomy = decide(r, u, NOW);
+  assert.equal(roomy && "to" in roomy ? roomy.to.id : "", "c");
+  u.set("c", usage([lim("s", 85, 2)]));
+  const near = decide(r, u, NOW);
+  assert.equal(near && "to" in near ? near.to.id : "", "c");
+});
+
 test("fresh numbers beat stale ones when both have room", () => {
   const r = registryWith(["main", "b", "c"], { switch: "auto" });
   const u = new Map([

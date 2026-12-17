@@ -150,6 +150,13 @@ test("use, rename and mode act through the CLI", async () => {
   assert.equal(state.accounts[1].label, "Home");
 });
 
+test("order and its reset act through the CLI", async () => {
+  assert.deepEqual((await api("POST", "/api/order", { ids: ["personal", "main"] })).body, { ordered: true, order: ["personal", "main"] });
+  assert.equal((await api("GET", "/api/state")).body.accounts[0].id, "personal");
+  assert.equal((await api("POST", "/api/order", {})).status, 400);
+  assert.deepEqual((await api("POST", "/api/order", { reset: true })).body, { ordered: false, order: ["main", "personal"] });
+});
+
 test("errors from the CLI come back as messages", async () => {
   const res = await api("POST", "/api/use", { id: "nobody" });
   assert.equal(res.status, 400);

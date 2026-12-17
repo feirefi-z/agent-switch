@@ -61,6 +61,8 @@ export type Decision =
  *
  * Among accounts with room, ones not near their own limit come first, then
  * fresh numbers before stale ones, then the emptiest, then the soonest reset.
+ * If the user ordered the accounts, that order decides between the ones not
+ * near their limit; when all of them are near, room decides as usual.
  * A stale account is still a candidate: a parked account's token lapses
  * within hours and can't be checked again until a session runs in it.
  */
@@ -72,16 +74,18 @@ export function decide(registry: Registry, usage: Map<string, AccountUsage>, now
     return registry.alert ? { action: "clear" } : undefined;
   }
 
-  const candidates: { near: boolean; stale: boolean; level: number; reset: number; account: Account }[] = [];
-  for (const account of registry.accounts) {
+  const candidates: { near: boolean; rank: number; stale: boolean; level: number; reset: number; account: Account }[] = [];
+  for (const [index, account] of registry.accounts.entries()) {
     if (account.id === current.id) continue;
     const info = usage.get(account.id);
     // An account nobody is signed in to can't start a session, whatever it had.
     if (!info || info.status === "signed-out" || info.status === "refused") continue;
     const level = peak(info.limits, now);
     if (level === undefined || level >= threshold) continue;
+    const near = level >= threshold - NEAR_MARGIN;
     candidates.push({
-      near: level >= threshold - NEAR_MARGIN,
+      near,
+      rank: registry.ordered && !near ? index : 0,
       stale: info.stale,
       level,
       reset: nextReset(info.limits, now) ?? Number.MAX_SAFE_INTEGER,
@@ -89,7 +93,7 @@ export function decide(registry: Registry, usage: Map<string, AccountUsage>, now
     });
   }
   candidates.sort(
-    (a, b) => Number(a.near) - Number(b.near) || Number(a.stale) - Number(b.stale) || a.level - b.level || a.reset - b.reset,
+    (a, b) => Number(a.near) - Number(b.near) || a.rank - b.rank || Number(a.stale) - Number(b.stale) || a.level - b.level || a.reset - b.reset,
   );
 
   const best = candidates[0];

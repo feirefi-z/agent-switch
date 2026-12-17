@@ -121,6 +121,9 @@ This is a pure function of the registry, per-account limits and the time:
 - Then the candidates are the other accounts below it. Accounts more than 15
   points under the threshold come first, then fresh numbers before stale
   ones, then the lowest level, then the soonest reset.
+- If the user ordered the accounts (`order`, kept as the registry's own list
+  order plus an `ordered` flag), that order decides between the accounts more
+  than 15 points under. When all are closer than that, room decides as usual.
 - In `manual` mode, print which account to switch to. In `auto` mode, make
   it active and say so.
 - If every account is over the threshold and all their numbers are known,

@@ -82,7 +82,7 @@ const commands: Record<string, Command> = {
 
   setup: {
     usage: "setup [--undo] [--json]",
-    summary: "Make `claude` in your terminal and editors (VS Code, Cursor...) use agent-switch",
+    summary: "Make `claude` in your terminal and editors (VS Code, Cursor, Zed...) use agent-switch",
     run(ctx) {
       if (ctx.flags.has("undo")) {
         const cleaned = undo();
@@ -308,7 +308,7 @@ const commands: Record<string, Command> = {
       const registry = load(ctx.provider);
       const usage = await collectAll(ctx.provider, registry.accounts, { force: ctx.flags.has("refresh") });
       if (ctx.flags.has("json")) {
-        ctx.out(JSON.stringify({ ...registry, usage: Object.fromEntries(usage), shell: { hooked: isHooked(), files: hookedFiles() }, editors: editorsSupported() ? editorStatus().map((e) => ({ name: e.name, connected: e.connected, otherWrapper: e.otherWrapper })) : [] }, null, 2));
+        ctx.out(JSON.stringify({ ...registry, usage: Object.fromEntries(usage), shell: { hooked: isHooked(), files: hookedFiles() }, editors: editorsSupported() ? editorStatus().map((e) => ({ name: e.name, connected: e.connected, otherWrapper: e.otherWrapper, blocked: e.blocked })) : [] }, null, 2));
         return 0;
       }
       printStatus(ctx, registry, usage);

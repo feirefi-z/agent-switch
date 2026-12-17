@@ -224,10 +224,10 @@ const commands: Record<string, Command> = {
         ctx.out(`This conversation is already on ${describe(account)}, and new sessions use it too.`);
       } else if (file) {
         writeRequest(file, { account: account.id, session });
-        ctx.out(`Switched to ${describe(account)}. Type /exit and this conversation reopens there.`);
+        ctx.out(`Switched to ${describe(account)}. Type /exit and this conversation reopens there. Claude then asks about the other account: choose "Copy to ${account.email || account.label} and continue".`);
       } else {
         ctx.out(`New ${ctx.provider.name} sessions now use ${describe(account)}. This one can't reopen by itself, because it wasn't started in a terminal through agent-switch.`);
-        ctx.out(`In a terminal: exit, then run claude --resume${session ? ` ${session}` : ""}. In an editor: start a new conversation.`);
+        ctx.out(`In a terminal: exit, then run claude --resume${session ? ` ${session}` : ""} and choose "Copy to ... and continue". In an editor: start a new conversation.`);
       }
       return 0;
     },

@@ -65,7 +65,7 @@ agent-switch order work main   # near a limit, prefer Work, then Main (--reset t
 agent-switch run --as main     # one session as another account, without switching
 ```
 
-**In the middle of a conversation?** Type `/switch personal` in Claude Code, then `/exit`: the same conversation reopens as Personal, and new sessions use it too. `/switch` alone takes the next account. It works even when the account you're on has hit its limit. In an editor, start a new conversation after `/switch` instead.
+**In the middle of a conversation?** Type `/switch personal` in Claude Code, then `/exit`: the same conversation reopens as Personal, and new sessions use it too. Claude says the conversation belongs to another account: choose **Copy to … and continue** (not **Change login**, which replaces that account's sign-in). `/switch` alone takes the next account. It works even when the account you're on has hit its limit. In an editor, start a new conversation after `/switch` instead.
 
 `asw` is a short alias for `agent-switch`. Accounts can be named by id, name or email.
 

@@ -83,7 +83,9 @@ which every account shares. It runs `agent-switch reopen`, which makes the
 account active and writes it and the conversation's id to a request file named
 by `AGENT_SWITCH_REOPEN`. When that Claude exits with 0, `run` starts it again
 as that account with `--resume <id>` and the options it had, minus the first
-prompt. The running session itself is never touched, and the skill's command
+prompt. Claude Code then asks before continuing another
+account's conversation; that's the user's to answer, so we only say it's
+coming. The running session itself is never touched, and the skill's command
 runs before anything reaches the model, so an account at its limit can leave.
 
 If any step before the spawn throws, it prints one warning line and launches

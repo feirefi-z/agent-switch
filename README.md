@@ -49,6 +49,7 @@ Something not working? Run `agent-switch doctor`.
 - **Use** an account: new `claude` sessions start as it. Sessions already running stay put.
 - **+ Add account**, **Rename**, **Remove**, or **Sign in again** when a login has lapsed.
 - Choose **Warn me** or **Switch for me** for when the active account nears its limit, and at what percentage.
+- Move accounts **↑** or **↓** to say which one to prefer when the active account nears its limit. Until you do, it's the one with the most room.
 
 Close it with **Stop** at the bottom, or Ctrl+C in the terminal.
 
@@ -60,6 +61,7 @@ agent-switch use personal      # new sessions start as Personal
 agent-switch use next          # cycle to the next account
 agent-switch add Work          # sign in to another subscription
 agent-switch mode auto 90      # switch automatically at 90%
+agent-switch order work main   # near a limit, prefer Work, then Main (--reset to undo)
 agent-switch run --as main     # one session as another account, without switching
 ```
 

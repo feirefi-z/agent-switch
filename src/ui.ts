@@ -194,6 +194,11 @@ export async function startUi(options: UiOptions): Promise<{ url: string; close:
     if (route === "POST /api/setup") return relay(res, await runCli(["setup", "--json"]));
     if (route === "POST /api/rename") return relay(res, await runCli(["rename", text(body.id), text(body.label), "--json"]));
     if (route === "POST /api/remove") return relay(res, await runCli(["remove", text(body.id), "--json"]));
+    if (route === "POST /api/order") {
+      const ids = Array.isArray(body.ids) ? body.ids.map(text) : [];
+      if (!ids.length && body.reset !== true) return send(res, 400, { error: "Which order?" });
+      return relay(res, await runCli(["order", ...(body.reset === true ? ["--reset"] : ids), "--json"]));
+    }
     if (route === "POST /api/mode") {
       return relay(res, await runCli(["mode", text(body.mode), ...(body.threshold ? [text(body.threshold)] : []), "--json"]));
     }

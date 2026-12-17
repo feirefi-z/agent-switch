@@ -30,6 +30,8 @@ export interface Registry {
   threshold: number;
   /** The last switching message given, so it isn't repeated. */
   alert: string;
+  /** Whether the user put the accounts in order of preference; otherwise Main leads and the rest follow as added. */
+  ordered: boolean;
   accounts: Account[];
 }
 
@@ -85,7 +87,7 @@ export function normalize(provider: Provider, data: unknown): Registry {
     accounts.push(account);
   }
   if (!accounts.some((a) => a.primary)) accounts.unshift(primaryEntry(provider));
-  else accounts.sort((a, b) => Number(b.primary) - Number(a.primary));
+  else if (raw.ordered !== true) accounts.sort((a, b) => Number(b.primary) - Number(a.primary));
 
   const mode = SWITCH_MODES.includes(raw.switch as SwitchMode) ? (raw.switch as SwitchMode) : "manual";
   const active = accounts.some((a) => a.id === raw.active) ? str(raw.active) : accounts[0]!.id;
@@ -95,6 +97,7 @@ export function normalize(provider: Provider, data: unknown): Registry {
     switch: mode,
     threshold: raw.threshold === undefined ? DEFAULT_THRESHOLD : clampThreshold(raw.threshold),
     alert: str(raw.alert),
+    ordered: raw.ordered === true,
     accounts,
   };
 }
@@ -205,6 +208,34 @@ export function setMode(provider: Provider, mode: string, threshold?: string): R
     registry.alert = "";
     return { ...registry };
   });
+}
+
+/**
+ * Put accounts in order of preference: the named ones first, the rest after
+ * them as they were.
+ */
+export function setOrder(provider: Provider, targets: string[]): Registry {
+  return mutate(provider, (registry) => {
+    const first: Account[] = [];
+    for (const target of targets) {
+      const account = mustFind(provider, registry, target);
+      if (first.includes(account)) throw new AccountError(`${account.label} is in that order twice.`);
+      first.push(account);
+    }
+    registry.accounts = [...first, ...registry.accounts.filter((a) => !first.includes(a))];
+    registry.ordered = true;
+    registry.alert = "";
+    return { ...registry };
+  });
+}
+
+/** Forget the order of preference: Main leads again and room decides. */
+export function clearOrder(provider: Provider): Registry {
+  mutate(provider, (registry) => {
+    registry.ordered = false;
+    registry.alert = "";
+  });
+  return load(provider); // normalizing puts Main back on top
 }
 
 /**

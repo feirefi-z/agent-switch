@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Order your accounts: `agent-switch order work personal`, or ↑ and ↓ on the page. Near a limit, the first account in your order that isn't close to its own limit is suggested (or switched to in auto mode), and `use next` follows the same order. Without an order nothing changes: the account with the most room comes first. `order --reset` goes back to that.
 - Editors: `agent-switch setup` connects Zed's Claude Agent too (macOS and Linux). It sets `agent_servers."claude-acp".env.CLAUDE_CODE_EXECUTABLE` in Zed's settings to a script that starts your `claude` as the account you picked. Comments and layout are kept, the original is backed up, an executable you set yourself is never overwritten, and `setup --undo` restores the file exactly. Zed is skipped, with the reason, when Claude Agent isn't installed there or `claude` is older than 2.1.327.
 
 ## 0.5.0 (2026-11-06)

@@ -18,6 +18,7 @@ import { collectAll, type AccountUsage } from "./usage.js";
 import type { Provider } from "./provider.js";
 import {
   AccountError,
+  clearOrder,
   find,
   load,
   mustFind,
@@ -25,6 +26,7 @@ import {
   refreshIdentities,
   rename,
   setMode,
+  setOrder,
   use,
   type Account,
   type Registry,
@@ -237,10 +239,33 @@ const commands: Record<string, Command> = {
         return 0;
       }
       if (registry.switch === "auto") {
-        ctx.out(`${ctx.provider.name} moves new sessions to the account with the most room once the active one reaches ${registry.threshold}%.`);
+        const pick = registry.ordered ? "the first account in your order with room" : "the account with the most room";
+        ctx.out(`${ctx.provider.name} moves new sessions to ${pick} once the active one reaches ${registry.threshold}%.`);
       } else {
         ctx.out(`${ctx.provider.name} warns at ${registry.threshold}% and switches only when you say so.`);
       }
+      return 0;
+    },
+  },
+
+  order: {
+    usage: "order [account...] [--reset]",
+    summary: "Put accounts in order of preference: which one to move to first near a limit",
+    run(ctx) {
+      const reset = ctx.flags.has("reset");
+      if (reset && ctx.args.length) throw new UsageError("agent-switch order <account...>, or agent-switch order --reset");
+      const registry = reset ? clearOrder(ctx.provider) : ctx.args.length ? setOrder(ctx.provider, ctx.args) : load(ctx.provider);
+      if (ctx.flags.has("json")) {
+        ctx.out(JSON.stringify({ ordered: registry.ordered, order: registry.accounts.map((a) => a.id) }));
+        return 0;
+      }
+      if (!registry.ordered) {
+        ctx.out("No order set: near a limit, the account with the most room comes first.");
+        if (!reset) ctx.out(style.dim(`Set one with: agent-switch order ${registry.accounts.map((a) => a.id).join(" ")}`));
+        return 0;
+      }
+      ctx.out("Near a limit, the first of these with room comes first:");
+      registry.accounts.forEach((a, i) => ctx.out(`  ${i + 1}. ${describe(a)}`));
       return 0;
     },
   },

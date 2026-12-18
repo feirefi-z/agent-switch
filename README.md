@@ -20,7 +20,7 @@ brew install galawaydude/tap/agent-switch
 No Homebrew? With Node 20+:
 
 ```sh
-npm install -g https://github.com/galawaydude/agent-switch/releases/download/v0.5.0/agent-switch-0.5.0.tgz
+npm install -g https://github.com/galawaydude/agent-switch/releases/latest/download/agent-switch.tgz
 ```
 
 You also need [Claude Code](https://docs.claude.com/claude-code), signed in as usual. That login becomes your **Main** account.
@@ -152,6 +152,8 @@ npm install
 npm test          # builds, then runs the tests against a sandboxed home folder
 node dist/cli.js help
 ```
+
+To release, raise `version` in `package.json` and add a matching `## <version>` section to `CHANGELOG.md`. Once that's on `main`, the release is published with its notes and package, and Homebrew picks it up within the hour.
 
 </details>
 

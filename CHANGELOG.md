@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-18)
 
 - `/switch <account>` in Claude Code: then `/exit`, and the same conversation reopens as that account. `agent-switch setup` adds it (run it again after upgrading) and `setup --undo` removes it; a `/switch` of your own is left alone.
 - Order your accounts: `agent-switch order work personal`, or ↑ and ↓ on the page. Near a limit, the first account in your order that isn't close to its own limit is suggested (or switched to in auto mode), and `use next` follows the same order. Without an order nothing changes: the account with the most room comes first. `order --reset` goes back to that.

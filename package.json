@@ -6,10 +6,10 @@
   "author": "Pavan Kalvakota",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/galawaydude/agent-switch.git"
+    "url": "git+https://github.com/feirefi-z/agent-switch.git"
   },
-  "homepage": "https://github.com/galawaydude/agent-switch#readme",
-  "bugs": "https://github.com/galawaydude/agent-switch/issues",
+  "homepage": "https://github.com/feirefi-z/agent-switch#readme",
+  "bugs": "https://github.com/feirefi-z/agent-switch/issues",
   "keywords": [
     "claude",
     "claude-code",

@@ -14,13 +14,15 @@ Works on macOS, Linux and Windows.
 **1. Install**
 
 ```sh
-brew install galawaydude/tap/agent-switch
+brew install feirefi-z/tap/agent-switch
 ```
+
+Installed it from `galawaydude/tap` before? Run `brew untap galawaydude/tap` first; the tap moved.
 
 No Homebrew? With Node 20+:
 
 ```sh
-npm install -g https://github.com/galawaydude/agent-switch/releases/latest/download/agent-switch.tgz
+npm install -g https://github.com/feirefi-z/agent-switch/releases/latest/download/agent-switch.tgz
 ```
 
 You also need [Claude Code](https://docs.claude.com/claude-code), signed in as usual. That login becomes your **Main** account.
@@ -147,7 +149,7 @@ State lives in `~/.local/state/agent-switch`, or `%LOCALAPPDATA%\agent-switch` o
 <summary>Develop</summary>
 
 ```sh
-git clone https://github.com/galawaydude/agent-switch && cd agent-switch
+git clone https://github.com/feirefi-z/agent-switch && cd agent-switch
 npm install
 npm test          # builds, then runs the tests against a sandboxed home folder
 node dist/cli.js help
